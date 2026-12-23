@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kiddo Skin & Food Tracker</title>
+  <meta name="description" content="Mobile-first food and eczema flare tracker for kids with local-first storage and Google Sheets sync." />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Skin &amp; Food" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #f8fafc;
+      --card: #ffffff;
+      --sidebar: #f1f5f9;
+      --card-border: #e2e8f0;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --accent: #e0f2fe;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #0ea5e9;
+      --chart-3: #10b981;
+      --chart-4: #8b5cf6;
+      --chart-5: #f59e0b;
+      --chart-6: #ef4444;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --content: #0b1120;
+        --card: #111827;
+        --sidebar: #1e293b;
+        --card-border: #1f2937;
+        --border: #1f2937;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --placeholder: #64748b;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #f1f5f9;
+        --accent: #1e3a5f;
+        --link: #60a5fa;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --chart-1: #3b82f6;
+        --chart-2: #38bdf8;
+        --chart-3: #34d399;
+        --chart-4: #a78bfa;
+        --chart-5: #fbbf24;
+        --chart-6: #f87171;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .body-spot {
+      cursor: pointer;
+      transition: transform 0.14s ease, fill-opacity 0.18s ease, stroke-width 0.14s ease;
+    }
+    .body-spot:hover { fill-opacity: 0.55; }
+    .body-spot.selected { fill-opacity: 0.85; stroke-width: 2.5; }
+    .intensity-btn { transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease; }
+    .intensity-btn:active { transform: scale(0.96); }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    input[type="datetime-local"] { min-width: 0; }
+    .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <div id="app" class="max-w-lg mx-auto min-h-screen flex flex-col bg-[var(--background)] sm:border-x sm:border-[var(--border)]">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-[var(--background)]/95 backdrop-blur border-b border-[var(--border)] px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21c-4.97 0-9-3.58-9-8 0-3.5 2.5-6.5 6-8 .5 2.5 2.5 4 4 4 0-3 1.5-5.5 3-7 3.5 2.5 5 6.5 5 11 0 4.42-4.03 8-9 8z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold leading-tight truncate" id="header-title">Kiddo Skin &amp; Food</h1>
+          <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate" id="header-subtitle">Local-first · Syncs to Sheets</p>
+        </div>
+      </div>
+
+      <button id="sync-status-btn" type="button" onclick="switchTab('sync')" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-xs font-medium shrink-0 hover:opacity-90 transition">
+        <span id="sync-dot" class="w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+        <span id="sync-label">Local</span>
+      </button>
+    </header>
+
+    <!-- Demo Banner -->
+    <div id="demo-banner" class="hidden mx-4 mt-3 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] flex items-center justify-between gap-2 text-xs">
+      <span class="text-[var(--muted-foreground)]">Loaded sample entries so you can preview trends.</span>
+      <button type="button" onclick="clearDemoData()" class="font-medium text-[var(--link)] whitespace-nowrap hover:underline">Clear sample</button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-4 pt-4 pb-24 space-y-4">
+      <!-- ==================== TAB: LOG ==================== -->
+      <section id="tab-log" class="space-y-4 fade-in">
+        <!-- Entry Type Segmented Control -->
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]" role="tablist" aria-label="Entry type">
+          <button type="button" data-entry-type="food" onclick="setEntryType('food')" class="entry-type-btn py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v1a8 8 0 0 0 16 0v-1a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z"/><path d="M12 19v3"/><path d="M8 22h8"/></svg>
+            Food
+          </button>
+          <button type="button" data-entry-type="flare" onclick="setEntryType('flare')" class="entry-type-btn py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+            Flare
+          </button>
+          <button type="button" data-entry-type="context" onclick="setEntryType('context')" class="entry-type-btn py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            Routine
+          </button>
+        </div>
+
+        <!-- Editing Banner -->
+        <div id="editing-banner" class="hidden px-3 py-2 rounded-xl border border-[var(--warning)]/50 bg-[var(--card)] flex items-center justify-between gap-2 text-xs">
+          <span class="font-medium text-[var(--warning)]">Editing saved entry</span>
+          <button type="button" onclick="cancelEdit()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline">Cancel</button>
+        </div>
+
+        <!-- Shared Date & Time Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="entry-datetime" class="text-xs font-semibold text-[var(--foreground)]">Date &amp; Time</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="setNow()" class="text-xs px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">Now</button>
+              <button type="button" onclick="offsetMinutes(-60)" class="text-xs px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">-1h</button>
+              <button type="button" onclick="offsetMinutes(-180)" class="text-xs px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">-3h</button>
+            </div>
+          </div>
+          <input id="entry-datetime" type="datetime-local" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+        </div>
+
+        <!-- ===== FOOD FORM ===== -->
+        <div id="form-food" class="space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="food-input" class="text-xs font-semibold">What did they eat?</label>
+              <span class="text-xs text-[var(--muted-foreground)]">Comma-separated works best</span>
+            </div>
+            <textarea id="food-input" rows="2" placeholder="e.g., scrambled eggs, sourdough toast, butter, strawberries" oninput="onFoodTextChange()" class="w-full px-3 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"></textarea>
+
+            <!-- Meal Type Chips -->
+            <div class="space-y-1.5">
+              <span class="text-xs text-[var(--muted-foreground)]">Meal type</span>
+              <div class="flex flex-wrap gap-1.5" id="meal-type-chips"></div>
+            </div>
+
+            <!-- Auto-detected Triggers -->
+            <div id="detected-allergens-wrap" class="hidden space-y-1.5 pt-1 border-t border-[var(--border)]">
+              <span class="text-xs text-[var(--muted-foreground)]">Auto-detected triggers</span>
+              <div id="detected-allergens" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold">Quick-tag common triggers</span>
+              <span class="text-xs text-[var(--muted-foreground)]">Tap to add/remove</span>
+            </div>
+            <div id="allergen-chips" class="flex flex-wrap gap-1.5"></div>
+
+            <div class="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+              <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
+                <input id="food-is-new" type="checkbox" class="w-4 h-4 rounded accent-[var(--primary)]" />
+                <span class="font-medium">New food / first time</span>
+              </label>
+              <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
+                <input id="food-restaurant" type="checkbox" class="w-4 h-4 rounded accent-[var(--primary)]" />
+                <span class="font-medium">Outside / restaurant</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+            <label for="food-portion" class="text-xs font-semibold block">Portion, prep &amp; notes</label>
+            <input id="food-portion" type="text" placeholder="e.g., 1/2 cup, baked vs raw, brand, reaction notes" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          </div>
+        </div>
+
+        <!-- ===== FLARE FORM ===== -->
+        <div id="form-flare" class="hidden space-y-4">
+          <!-- Intensity Selector -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold">Flare intensity level</span>
+              <span id="intensity-readout" class="text-xs font-semibold text-[var(--warning)]">2 · Moderate</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="intensity-selector"></div>
+            <p id="intensity-desc" class="text-xs text-[var(--muted-foreground)]">Red, dry, noticeably itchy patches.</p>
+          </div>
+
+          <!-- Interactive Body Map -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold">Tap spots on body</span>
+              <div class="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <button type="button" id="body-front-btn" onclick="setBodyView('front')" class="px-2.5 py-1 rounded-md text-xs font-medium transition">Front</button>
+                <button type="button" id="body-back-btn" onclick="setBodyView('back')" class="px-2.5 py-1 rounded-md text-xs font-medium transition">Back</button>
+              </div>
+            </div>
+
+            <div class="flex justify-center py-1">
+              <!-- Front Body SVG -->
+              <svg id="body-svg-front" viewBox="0 0 200 320" class="w-48 h-auto select-none" role="img" aria-label="Interactive front body map for eczema flare spots">
+                <!-- Body Outline -->
+                <g fill="var(--secondary)" stroke="var(--border)" stroke-width="2" stroke-linejoin="round">
+                  <circle cx="100" cy="40" r="24"/>
+                  <rect x="91" y="62" width="18" height="14" rx="4"/>
+                  <path d="M68 76 h64 c8 0 13 6 12 14 l-6 78 c-1 8-6 12-12 12 h-52 c-6 0-11-4-12-12 l-6-78 c-1-8 4-14 12-14 z"/>
+                  <!-- Arms -->
+                  <path d="M68 80 l-20 46 l-10 42 c-2 6 6 10 9 4 l12-38 l16-42 z"/>
+                  <path d="M132 80 l20 46 l10 42 c2 6-6 10-9 4 l-12-38 l-16-42 z"/>
+                  <!-- Hands -->
+                  <ellipse cx="42" cy="174" rx="9" ry="11"/>
+                  <ellipse cx="158" cy="174" rx="9" ry="11"/>
+                  <!-- Legs -->
+                  <path d="M74 176 h23 l-3 94 c0 6-6 10-12 10 s-10-4-10-10 z"/>
+                  <path d="M103 176 h23 l2 94 c0 6-4 10-10 10 s-12-4-12-10 z"/>
+                  <!-- Feet -->
+                  <ellipse cx="81" cy="287" rx="13" ry="8"/>
+                  <ellipse cx="119" cy="287" rx="13" ry="8"/>
+                </g>
+                <!-- Interactive Hotspots (Front) -->
+                <g id="front-hotspots"></g>
+              </svg>
+
+              <!-- Back Body SVG -->
+              <svg id="body-svg-back" viewBox="0 0 200 320" class="w-48 h-auto select-none hidden" role="img" aria-label="Interactive back body map for eczema flare spots">
+                <g fill="var(--secondary)" stroke="var(--border)" stroke-width="2" stroke-linejoin="round">
+                  <circle cx="100" cy="40" r="24"/>
+                  <rect x="91" y="62" width="18" height="14" rx="4"/>
+                  <path d="M68 76 h64 c8 0 13 6 12 14 l-6 78 c-1 8-6 12-12 12 h-52 c-6 0-11-4-12-12 l-6-78 c-1-8 4-14 12-14 z"/>
+                  <path d="M68 80 l-20 46 l-10 42 c-2 6 6 10 9 4 l12-38 l16-42 z"/>
+                  <path d="M132 80 l20 46 l10 42 c2 6-6 10-9 4 l-12-38 l-16-42 z"/>
+                  <ellipse cx="42" cy="174" rx="9" ry="11"/>
+                  <ellipse cx="158" cy="174" rx="9" ry="11"/>
+                  <path d="M74 176 h23 l-3 94 c0 6-6 10-12 10 s-10-4-10-10 z"/>
+                  <path d="M103 176 h23 l2 94 c0 6-4 10-10 10 s-12-4-12-10 z"/>
+                  <ellipse cx="81" cy="287" rx="13" ry="8"/>
+                  <ellipse cx="119" cy="287" rx="13" ry="8"/>
+                </g>
+                <g id="back-hotspots"></g>
+              </svg>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-[var(--muted-foreground)]">Selected spots (<span id="selected-spots-count">0</span>)</span>
+                <button type="button" onclick="clearSpots()" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline">Clear</button>
+              </div>
+              <div id="spot-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Symptoms & Itch Score -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <label for="itch-slider" class="text-xs font-semibold">Itch score (0–10)</label>
+              <span id="itch-readout" class="text-xs font-mono font-semibold tabular-nums">5 / 10</span>
+            </div>
+            <input id="itch-slider" type="range" min="0" max="10" value="5" oninput="document.getElementById('itch-readout').textContent = this.value + ' / 10'" class="w-full accent-[var(--primary)]" />
+
+            <div class="space-y-1.5 pt-1 border-t border-[var(--border)]">
+              <span class="text-xs font-semibold block">Symptoms</span>
+              <div id="symptom-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="space-y-1.5 pt-1 border-t border-[var(--border)]">
+              <span class="text-xs font-semibold block">Relief / treatment used</span>
+              <div id="relief-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+            <label for="flare-notes" class="text-xs font-semibold block">Notes / possible triggers</label>
+            <input id="flare-notes" type="text" placeholder="e.g., scratched during nap, after swimming, dry weather" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          </div>
+        </div>
+
+        <!-- ===== CONTEXT / ROUTINE FORM ===== -->
+        <div id="form-context" class="hidden space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <span class="text-xs font-semibold block">Daily care &amp; routine</span>
+            <div id="routine-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <span class="text-xs font-semibold block">Environmental / lifestyle triggers</span>
+            <div id="env-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="sleep-select" class="text-xs font-semibold block mb-1.5">Sleep quality</label>
+                <select id="sleep-select" class="w-full px-2.5 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)]">
+                  <option value="">Not logged</option>
+                  <option value="Great">Great (uninterrupted)</option>
+                  <option value="Okay">Okay (1 wake)</option>
+                  <option value="Restless">Restless / itchy</option>
+                  <option value="Poor">Poor (frequent wakes)</option>
+                </select>
+              </div>
+              <div>
+                <label for="mood-select" class="text-xs font-semibold block mb-1.5">Mood / stress</label>
+                <select id="mood-select" class="w-full px-2.5 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)]">
+                  <option value="">Not logged</option>
+                  <option value="Happy">Happy &amp; calm</option>
+                  <option value="Fussy">Fussy / tired</option>
+                  <option value="Stressed">Upset / stressed</option>
+                  <option value="Unwell">Sick / teething</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pt-1 border-t border-[var(--border)]">
+              <label for="context-notes" class="text-xs font-semibold block mb-1.5">Notes (products, meds, weather)</label>
+              <textarea id="context-notes" rows="2" placeholder="e.g., new laundry detergent, humidifier on, high pollen today" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Save Button -->
+        <button id="save-entry-btn" type="button" onclick="saveEntry()" class="w-full py-3 px-4 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span id="save-btn-label">Save Entry Locally</span>
+        </button>
+
+        <!-- Compact Today Summary -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold">Today so far</span>
+            <button type="button" onclick="switchTab('timeline')" class="text-xs text-[var(--link)] hover:underline">View timeline</button>
+          </div>
+          <div id="today-summary" class="space-y-2 text-xs text-[var(--muted-foreground)]"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: TIMELINE ==================== -->
+      <section id="tab-timeline" class="hidden space-y-3 fade-in">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input id="search-input" type="search" placeholder="Search foods, spots, notes..." oninput="renderTimeline()" class="w-full pl-8 pr-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+            <svg class="absolute left-2.5 top-2.5 text-[var(--muted-foreground)]" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </div>
+          <button type="button" onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-medium whitespace-nowrap hover:bg-[var(--secondary)] transition">CSV</button>
+        </div>
+
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="timeline-filters">
+          <button type="button" data-filter="all" onclick="setTimelineFilter('all')" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition">All</button>
+          <button type="button" data-filter="food" onclick="setTimelineFilter('food')" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition">Food</button>
+          <button type="button" data-filter="flare" onclick="setTimelineFilter('flare')" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition">Flares</button>
+          <button type="button" data-filter="context" onclick="setTimelineFilter('context')" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition">Routine</button>
+          <button type="button" data-filter="pending" onclick="setTimelineFilter('pending')" class="filter-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition">Unsynced</button>
+        </div>
+
+        <div id="timeline-list" class="space-y-4"></div>
+      </section>
+
+      <!-- ==================== TAB: TRENDS ==================== -->
+      <section id="tab-trends" class="hidden space-y-4 fade-in">
+        <!-- Range & Lag Controls -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <button type="button" data-range="7" onclick="setTrendRange(7)" class="range-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">7d</button>
+            <button type="button" data-range="14" onclick="setTrendRange(14)" class="range-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">14d</button>
+            <button type="button" data-range="30" onclick="setTrendRange(30)" class="range-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">30d</button>
+            <button type="button" data-range="0" onclick="setTrendRange(0)" class="range-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">All</button>
+          </div>
+          <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+            Lag window
+            <select id="lag-window-select" onchange="setLagWindow(Number(this.value))" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)] font-medium">
+              <option value="24">24h</option>
+              <option value="48" selected>48h</option>
+              <option value="72">72h</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- KPI Summary Grid -->
+        <div class="grid grid-cols-2 gap-2.5" id="trend-kpis"></div>
+
+        <!-- Flare Intensity Chart -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold">Daily max flare intensity (0–4)</h2>
+            <span class="text-xs text-[var(--muted-foreground)]" id="chart-legend">Dots = trigger logged</span>
+          </div>
+          <div id="flare-chart-wrap" class="w-full overflow-x-auto"></div>
+        </div>
+
+        <!-- Suspected Food Triggers (Lag Analysis) -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold">Top foods before flares</h2>
+            <span class="text-xs text-[var(--muted-foreground)]" id="lag-badge">within 48h</span>
+          </div>
+          <div id="food-correlations" class="space-y-2.5"></div>
+          <p class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)]">
+            Pattern hint only — delayed eczema flares often appear 6–48h after exposure, or stem from heat/dry air/soaps. Share logs with your pediatrician or allergist before removing foods.
+          </p>
+        </div>
+
+        <!-- Most Affected Body Spots -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+          <h2 class="text-xs font-semibold">Most affected body spots</h2>
+          <div id="spot-breakdown" class="space-y-2"></div>
+        </div>
+
+        <!-- Copy Doctor Summary -->
+        <button type="button" onclick="copyDoctorSummary()" class="w-full py-2.5 px-4 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-semibold hover:bg-[var(--secondary)] transition flex items-center justify-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy summary for pediatrician / allergist
+        </button>
+      </section>
+
+      <!-- ==================== TAB: SYNC & SETTINGS ==================== -->
+      <section id="tab-sync" class="hidden space-y-4 fade-in">
+        <!-- Sync Status Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold">Google Sheets Sync</h2>
+              <p class="text-xs text-[var(--muted-foreground)]" id="sync-detail-text">Writing locally first. Connect a Google Apps Script URL to sync with your spreadsheet as source of truth.</p>
+            </div>
+            <span id="sync-pending-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--foreground)] whitespace-nowrap">0 pending</span>
+          </div>
+
+          <div class="space-y-2">
+            <label for="sheets-url-input" class="text-xs font-semibold block">Google Apps Script Web App URL</label>
+            <input id="sheets-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveSettings()" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          </div>
+
+          <label class="flex items-center justify-between gap-3 text-xs cursor-pointer select-none pt-1">
+            <span>Auto-sync whenever I save an entry</span>
+            <input id="auto-sync-toggle" type="checkbox" onchange="saveSettings()" class="w-4 h-4 accent-[var(--primary)]" />
+          </label>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="syncWithSheets()" class="py-2.5 px-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-95 transition">Sync Now</button>
+            <button type="button" onclick="pullFromSheets(true)" class="py-2.5 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold hover:bg-[var(--secondary)] transition">Pull from Sheet</button>
+          </div>
+          <p id="last-sync-text" class="text-xs text-[var(--muted-foreground)]">Last synced: Never</p>
+        </div>
+
+        <!-- Copyable Setup Script -->
+        <details class="bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-4 py-3 text-xs font-semibold cursor-pointer flex items-center justify-between select-none">
+            <span>2-minute Google Sheet setup (Code.gs)</span>
+            <span class="text-[var(--muted-foreground)]">Tap to expand</span>
+          </summary>
+          <div class="px-4 pb-4 space-y-2.5 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted-foreground)]">
+            <ol class="list-decimal pl-4 space-y-1">
+              <li>Create a new Google Sheet.</li>
+              <li>Go to <strong class="text-[var(--foreground)]">Extensions → Apps Script</strong>.</li>
+              <li>Paste the script below and save.</li>
+              <li>Click <strong class="text-[var(--foreground)]">Deploy → New deployment → Web app</strong>.</li>
+              <li>Set <em>Execute as</em>: <strong class="text-[var(--foreground)]">Me</strong>, and <em>Who has access</em>: <strong class="text-[var(--foreground)]">Anyone</strong>.</li>
+              <li>Copy the <code>/exec</code> URL and paste it above.</li>
+            </ol>
+            <pre id="apps-script-preview" class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs overflow-x-auto max-h-48 text-[var(--foreground)]"></pre>
+            <button type="button" onclick="copyAppsScript()" class="w-full py-2 px-3 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] font-semibold text-xs hover:opacity-90 transition">Copy Code.gs</button>
+          </div>
+        </details>
+
+        <!-- Profile & Backup -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <h2 class="text-xs font-semibold">Profile &amp; Local Backup</h2>
+          <div>
+            <label for="child-name-input" class="text-xs text-[var(--muted-foreground)] block mb-1">Child's nickname</label>
+            <input id="child-name-input" type="text" placeholder="Kiddo" oninput="saveSettings()" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="exportCSV()" class="py-2 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)] transition">Export CSV</button>
+            <button type="button" onclick="document.getElementById('csv-import-input').click()" class="py-2 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)] transition">Import CSV</button>
+            <input id="csv-import-input" type="file" accept=".csv" class="hidden" onchange="importCSV(event)" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="loadDemoData(true)" class="py-2 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--secondary)] transition">Load Sample Data</button>
+            <button type="button" onclick="clearAllData()" class="py-2 px-3 rounded-xl border border-[var(--error)]/40 text-[var(--error)] text-xs font-medium hover:bg-[var(--error)]/10 transition">Clear All Data</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg bg-[var(--card)]/95 backdrop-blur border-t border-[var(--border)] px-2 pt-1.5 pb-safe z-40" aria-label="Main navigation">
+      <div class="grid grid-cols-4 gap-1">
+        <button type="button" data-tab="log" onclick="switchTab('log')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+          <span>Log</span>
+        </button>
+        <button type="button" data-tab="timeline" onclick="switchTab('timeline')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+          <span>Timeline</span>
+        </button>
+        <button type="button" data-tab="trends" onclick="switchTab('trends')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Trends</span>
+        </button>
+        <button type="button" data-tab="sync" onclick="switchTab('sync')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>Sync</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[var(--foreground)] text-[var(--background)] text-xs font-semibold shadow-lg pointer-events-none opacity-0 transition-opacity duration-200 max-w-[90vw] truncate"></div>
+  </div>
+
+  <script>
+    // ==================== CONSTANTS ====================
+    const STORAGE_KEY = 'kiddo_eczema_entries_v1';
+    const SETTINGS_KEY = 'kiddo_eczema_settings_v1';
+
+    const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Drink'];
+
+    const ALLERGENS = [
+      { id: 'Dairy', keywords: ['milk', 'cheese', 'yogurt', 'butter', 'cream', 'ice cream', 'dairy', 'whey', 'kefir', 'ghee'] },
+      { id: 'Egg', keywords: ['egg', 'eggs', 'mayo', 'mayonnaise', 'omelet', 'omelette', 'scrambled'] },
+      { id: 'Peanut', keywords: ['peanut', 'pb', 'peanut butter'] },
+      { id: 'Tree Nut', keywords: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'nut', 'macadamia'] },
+      { id: 'Wheat/Gluten', keywords: ['wheat', 'bread', 'toast', 'pasta', 'noodle', 'flour', 'cereal', 'cracker', 'bagel', 'muffin', 'pancake', 'waffle', 'tortilla', 'gluten'] },
+      { id: 'Soy', keywords: ['soy', 'tofu', 'edamame', 'miso', 'soy sauce', 'tempeh'] },
+      { id: 'Fish', keywords: ['salmon', 'tuna', 'cod', 'fish', 'tilapia', 'trout'] },
+      { id: 'Shellfish', keywords: ['shrimp', 'crab', 'lobster', 'clam', 'mussel', 'scallop', 'oyster'] },
+      { id: 'Sesame', keywords: ['sesame', 'tahini', 'hummus'] },
+      { id: 'Citrus', keywords: ['orange', 'lemon', 'lime', 'grapefruit', 'citrus', 'tangerine', 'mandarin', 'clementine'] },
+      { id: 'Tomato', keywords: ['tomato', 'marinara', 'ketchup', 'salsa', 'pizza sauce'] },
+      { id: 'Berry', keywords: ['strawberry', 'strawberries', 'raspberry', 'blueberry', 'blackberry'] },
+      { id: 'Oats', keywords: ['oat', 'oats', 'oatmeal', 'granola'] },
+      { id: 'Sugar', keywords: ['candy', 'cookie', 'cake', 'frosting', 'donut', 'juice', 'soda', 'syrup', 'chocolate'] }
+    ];
+
+    const INTENSITY_LEVELS = [
+      { value: 0, label: 'Clear', short: '0', desc: 'Calm skin, no active redness or itching.', colorVar: '--success' },
+      { value: 1, label: 'Mild', short: '1', desc: 'Slight pinkness or dryness, minimal scratching.', colorVar: '--chart-2' },
+      { value: 2, label: 'Moderate', short: '2', desc: 'Red, dry, noticeably itchy patches.', colorVar: '--warning' },
+      { value: 3, label: 'Severe', short: '3', desc: 'Raised, angry red patches, frequent scratching.', colorVar: '--error' },
+      { value: 4, label: 'Intense', short: '4', desc: 'Oozing, cracked, bleeding, or disrupting sleep.', colorVar: '--error' }
+    ];
+
+    const BODY_SPOTS = [
+      // Front
+      { id: 'Face/Cheeks', label: 'Cheeks', view: 'front', cx: 100, cy: 44, r: 10 },
+      { id: 'Forehead', label: 'Forehead', view: 'front', cx: 100, cy: 27, r: 7 },
+      { id: 'Neck', label: 'Neck', view: 'front', cx: 100, cy: 69, r: 7 },
+      { id: 'Chest', label: 'Chest', view: 'front', cx: 100, cy: 102, r: 13 },
+      { id: 'Tummy', label: 'Tummy', view: 'front', cx: 100, cy: 142, r: 13 },
+      { id: 'L Inner Elbow', label: 'L Elbow', view: 'front', cx: 142, cy: 118, r: 8 },
+      { id: 'R Inner Elbow', label: 'R Elbow', view: 'front', cx: 58, cy: 118, r: 8 },
+      { id: 'L Wrist', label: 'L Wrist', view: 'front', cx: 154, cy: 155, r: 7 },
+      { id: 'R Wrist', label: 'R Wrist', view: 'front', cx: 46, cy: 155, r: 7 },
+      { id: 'Hands', label: 'Hands', view: 'front', cx: 42, cy: 175, r: 8, alt: { cx: 158, cy: 175, r: 8 } },
+      { id: 'R Shin', label: 'R Shin', view: 'front', cx: 83, cy: 235, r: 9 },
+      { id: 'L Shin', label: 'L Shin', view: 'front', cx: 117, cy: 235, r: 9 },
+      { id: 'Ankles/Feet', label: 'Feet', view: 'front', cx: 81, cy: 282, r: 8, alt: { cx: 119, cy: 282, r: 8 } },
+      // Back
+      { id: 'Scalp', label: 'Scalp', view: 'back', cx: 100, cy: 26, r: 9 },
+      { id: 'Behind Ears', label: 'Ears', view: 'back', cx: 76, cy: 42, r: 6, alt: { cx: 124, cy: 42, r: 6 } },
+      { id: 'Back of Neck', label: 'Neck (B)', view: 'back', cx: 100, cy: 69, r: 7 },
+      { id: 'Upper Back', label: 'Upper Back', view: 'back', cx: 100, cy: 102, r: 14 },
+      { id: 'Lower Back', label: 'Lower Back', view: 'back', cx: 100, cy: 144, r: 13 },
+      { id: 'R Outer Elbow', label: 'R Elbow (B)', view: 'back', cx: 58, cy: 118, r: 8 },
+      { id: 'L Outer Elbow', label: 'L Elbow (B)', view: 'back', cx: 142, cy: 118, r: 8 },
+      { id: 'R Behind Knee', label: 'R Knee (B)', view: 'back', cx: 84, cy: 215, r: 9 },
+      { id: 'L Behind Knee', label: 'L Knee (B)', view: 'back', cx: 116, cy: 215, r: 9 },
+      { id: 'Calves', label: 'Calves', view: 'back', cx: 83, cy: 248, r: 8, alt: { cx: 117, cy: 248, r: 8 } }
+    ];
+
+    const SYMPTOMS = ['Itchy', 'Dry / Flaky', 'Red', 'Bumpy / Hives', 'Warm', 'Cracked', 'Weeping', 'Bleeding'];
+    const RELIEFS = ['Moisturizer', 'Ointment / Balm', 'Hydrocortisone', 'Rx Steroid', 'Cool compress', 'Antihistamine', 'Wet wrap', 'Oatmeal bath'];
+    const ROUTINES = ['Morning cream', 'Night cream', 'Lukewarm bath', 'Pat dry', 'Trimmed nails', 'Humidifier on', 'Cotton pajamas'];
+    const ENV_TRIGGERS = ['Heat / sweat', 'Dry air / heater', 'High pollen', 'Pet dander', 'Pool / chlorine', 'New soap/lotion', 'New detergent', 'Wool / scratchy fabric', 'Drool / mess', 'Cold wind'];
+
+    const APPS_SCRIPT_CODE = `// Paste into Google Sheets -> Extensions -> Apps Script -> Deploy as Web App
+const SHEET_NAME = 'Entries';
+const HEADERS = [
+  'id', 'timestamp', 'type', 'summary', 'foods', 'mealType',
+  'allergens', 'isNewFood', 'isRestaurant', 'spots', 'intensity',
+  'itchScore', 'symptoms', 'relief', 'routine', 'envTriggers',
+  'sleep', 'mood', 'notes', 'updatedAt', 'deleted'
+];
+
+function getSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(HEADERS);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function doGet() {
+  const sheet = getSheet();
+  const data = sheet.getDataRange().getValues();
+  const rows = [];
+  for (let i = 1; i < data.length; i++) {
+    const obj = {};
+    HEADERS.forEach((h, idx) => { obj[h] = data[i][idx]; });
+    rows.push(obj);
+  }
+  return ContentService
+    .createTextOutput(JSON.stringify({ ok: true, entries: rows }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const payload = JSON.parse(e.postData.contents);
+    const incoming = Array.isArray(payload.entries) ? payload.entries : [];
+    const sheet = getSheet();
+    const values = sheet.getDataRange().getValues();
+    const rowIndexById = {};
+    for (let i = 1; i < values.length; i++) {
+      rowIndexById[String(values[i][0])] = i + 1;
+    }
+
+    incoming.forEach(item => {
+      const id = String(item.id);
+      const rowData = HEADERS.map(h => {
+        const v = item[h];
+        if (Array.isArray(v)) return v.join(', ');
+        if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+        return v === undefined || v === null ? '' : String(v);
+      });
+      const existingRow = rowIndexById[id];
+      if (existingRow) {
+        const existingUpdated = String(values[existingRow - 1][HEADERS.indexOf('updatedAt')] || '');
+        if (String(item.updatedAt || '') >= existingUpdated) {
+          sheet.getRange(existingRow, 1, 1, HEADERS.length).setValues([rowData]);
+        }
+      } else {
+        sheet.appendRow(rowData);
+      }
+    });
+
+    return doGet();
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+
+    // ==================== STATE ====================
+    let entries = [];
+    let settings = { childName: 'Kiddo', sheetsUrl: '', autoSync: false, lastSynced: '', isDemo: false, lagWindow: 48 };
+    let activeTab = 'log';
+    let entryType = 'food';
+    let selectedMealType = 'Snack';
+    let selectedAllergens = new Set();
+    let selectedSpots = new Set();
+    let selectedIntensity = 2;
+    let bodyView = 'front';
+    let selectedSymptoms = new Set();
+    let selectedRelief = new Set();
+    let selectedRoutines = new Set();
+    let selectedEnv = new Set();
+    let editingId = null;
+    let timelineFilter = 'all';
+    let trendRange = 14;
+    let toastTimer = null;
+
+    // ==================== INIT ====================
+    function init() {
+      loadSettings();
+      loadEntries();
+      document.getElementById('apps-script-preview').textContent = APPS_SCRIPT_CODE;
+
+      if (entries.length === 0 && !localStorage.getItem('kiddo_eczema_initialized')) {
+        loadDemoData(false);
+        localStorage.setItem('kiddo_eczema_initialized', '1');
+      }
+
+      setNow();
+      renderFormChips();
+      renderIntensitySelector();
+      renderBodyHotspots();
+      setBodyView('front');
+      setEntryType('food');
+      switchTab('log');
+      updateHeaderAndSyncUI();
+      renderTodaySummary();
+      document.getElementById('demo-banner').classList.toggle('hidden', !settings.isDemo);
+    }
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) settings = { ...settings, ...JSON.parse(raw) };
+      } catch {}
+      document.getElementById('sheets-url-input').value = settings.sheetsUrl || '';
+      document.getElementById('auto-sync-toggle').checked = !!settings.autoSync;
+      document.getElementById('child-name-input').value = settings.childName || 'Kiddo';
+      document.getElementById('lag-window-select').value = String(settings.lagWindow || 48);
+    }
+
+    function saveSettings() {
+      settings.sheetsUrl = document.getElementById('sheets-url-input').value.trim();
+      settings.autoSync = document.getElementById('auto-sync-toggle').checked;
+      settings.childName = document.getElementById('child-name-input').value.trim() || 'Kiddo';
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      updateHeaderAndSyncUI();
+    }
+
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        entries = raw ? JSON.parse(raw) : [];
+      } catch {
+        entries = [];
+      }
+    }
+
+    function persistEntries() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+      updateHeaderAndSyncUI();
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tab) {
+      activeTab = tab;
+      ['log', 'timeline', 'trends', 'sync'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('text-[var(--primary)]', isActive);
+        btn.classList.toggle('bg-[var(--primary)]/10', isActive);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !isActive);
+      });
+      if (tab === 'timeline') renderTimeline();
+      if (tab === 'trends') renderTrends();
+      if (tab === 'sync') updateHeaderAndSyncUI();
+      if (tab === 'log') renderTodaySummary();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function setEntryType(type) {
+      entryType = type;
+      ['food', 'flare', 'context'].forEach(t => {
+        document.getElementById(`form-${t}`).classList.toggle('hidden', t !== type);
+      });
+      document.querySelectorAll('.entry-type-btn').forEach(btn => {
+        const active = btn.dataset.entryType === type;
+        btn.classList.toggle('bg-[var(--primary)]', active);
+        btn.classList.toggle('text-[var(--primary-foreground)]', active);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+      });
+    }
+
+    // ==================== DATE/TIME HELPERS ====================
+    function toLocalInputValue(date) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function setNow() {
+      document.getElementById('entry-datetime').value = toLocalInputValue(new Date());
+    }
+
+    function offsetMinutes(mins) {
+      const el = document.getElementById('entry-datetime');
+      const d = el.value ? new Date(el.value) : new Date();
+      d.setMinutes(d.getMinutes() + mins);
+      el.value = toLocalInputValue(d);
+    }
+
+    function formatTime(iso) {
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function formatDayHeader(iso) {
+      const d = new Date(iso);
+      const today = new Date();
+      const yest = new Date();
+      yest.setDate(today.getDate() - 1);
+      if (d.toDateString() === today.toDateString()) return 'Today';
+      if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+      return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function dayKey(iso) {
+      const d = new Date(iso);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    // ==================== FORM CHIPS & BODY MAP ====================
+    function chipButton(label, selected, onClick) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.className = `px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+        selected
+          ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+          : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+      }`;
+      btn.onclick = onClick;
+      return btn;
+    }
+
+    function renderFormChips() {
+      // Meal types
+      const mealWrap = document.getElementById('meal-type-chips');
+      mealWrap.innerHTML = '';
+      MEAL_TYPES.forEach(m => {
+        mealWrap.appendChild(chipButton(m, selectedMealType === m, () => {
+          selectedMealType = m;
+          renderFormChips();
+        }));
+      });
+
+      // Allergens
+      const allWrap = document.getElementById('allergen-chips');
+      allWrap.innerHTML = '';
+      ALLERGENS.forEach(a => {
+        allWrap.appendChild(chipButton(a.id, selectedAllergens.has(a.id), () => {
+          if (selectedAllergens.has(a.id)) selectedAllergens.delete(a.id);
+          else selectedAllergens.add(a.id);
+          renderFormChips();
+        }));
+      });
+
+      // Body spot chips
+      const spotWrap = document.getElementById('spot-chips');
+      spotWrap.innerHTML = '';
+      BODY_SPOTS.forEach(s => {
+        spotWrap.appendChild(chipButton(s.label, selectedSpots.has(s.id), () => toggleSpot(s.id)));
+      });
+      document.getElementById('selected-spots-count').textContent = selectedSpots.size;
+
+      // Symptoms
+      const symWrap = document.getElementById('symptom-chips');
+      symWrap.innerHTML = '';
+      SYMPTOMS.forEach(s => {
+        symWrap.appendChild(chipButton(s, selectedSymptoms.has(s), () => {
+          if (selectedSymptoms.has(s)) selectedSymptoms.delete(s); else selectedSymptoms.add(s);
+          renderFormChips();
+        }));
+      });
+
+      // Relief
+      const relWrap = document.getElementById('relief-chips');
+      relWrap.innerHTML = '';
+      RELIEFS.forEach(r => {
+        relWrap.appendChild(chipButton(r, selectedRelief.has(r), () => {
+          if (selectedRelief.has(r)) selectedRelief.delete(r); else selectedRelief.add(r);
+          renderFormChips();
+        }));
+      });
+
+      // Routines
+      const routWrap = document.getElementById('routine-chips');
+      routWrap.innerHTML = '';
+      ROUTINES.forEach(r => {
+        routWrap.appendChild(chipButton(r, selectedRoutines.has(r), () => {
+          if (selectedRoutines.has(r)) selectedRoutines.delete(r); else selectedRoutines.add(r);
+          renderFormChips();
+        }));
+      });
+
+      // Env
+      const envWrap = document.getElementById('env-chips');
+      envWrap.innerHTML = '';
+      ENV_TRIGGERS.forEach(e => {
+        envWrap.appendChild(chipButton(e, selectedEnv.has(e), () => {
+          if (selectedEnv.has(e)) selectedEnv.delete(e); else selectedEnv.add(e);
+          renderFormChips();
+        }));
+      });
+    }
+
+    function onFoodTextChange() {
+      const text = document.getElementById('food-input').value.toLowerCase();
+      const detected = [];
+      ALLERGENS.forEach(a => {
+        if (a.keywords.some(kw => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(text))) {
+          detected.push(a.id);
+        }
+      });
+      const wrap = document.getElementById('detected-allergens-wrap');
+      const box = document.getElementById('detected-allergens');
+      if (detected.length === 0) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      box.innerHTML = '';
+      detected.forEach(id => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const isAdded = selectedAllergens.has(id);
+        b.textContent = isAdded ? `✓ ${id}` : `+ ${id}`;
+        b.className = `px-2 py-0.5 rounded-full text-xs font-medium border transition ${
+          isAdded
+            ? 'bg-[var(--warning)]/20 border-[var(--warning)] text-[var(--foreground)]'
+            : 'bg-[var(--background)] border-[var(--border)] text-[var(--muted-foreground)]'
+        }`;
+        b.onclick = () => {
+          if (selectedAllergens.has(id)) selectedAllergens.delete(id); else selectedAllergens.add(id);
+          onFoodTextChange();
+          renderFormChips();
+        };
+        box.appendChild(b);
+      });
+    }
+
+    function detectAllergensFromText(text) {
+      const lower = (text || '').toLowerCase();
+      const out = [];
+      ALLERGENS.forEach(a => {
+        if (a.keywords.some(kw => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(lower))) {
+          out.push(a.id);
+        }
+      });
+      return out;
+    }
+
+    function renderIntensitySelector() {
+      const wrap = document.getElementById('intensity-selector');
+      wrap.innerHTML = '';
+      const activeObj = INTENSITY_LEVELS.find(l => l.value === selectedIntensity) || INTENSITY_LEVELS[2];
+      document.getElementById('intensity-readout').textContent = `${activeObj.value} · ${activeObj.label}`;
+      document.getElementById('intensity-readout').style.color = `var(${activeObj.colorVar})`;
+      document.getElementById('intensity-desc').textContent = activeObj.desc;
+
+      INTENSITY_LEVELS.forEach(level => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = selectedIntensity === level.value;
+        btn.className = `intensity-btn py-2 px-1 rounded-xl border text-center flex flex-col items-center gap-0.5 ${
+          active ? 'border-[var(--foreground)] bg-[var(--secondary)] font-semibold' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'
+        }`;
+        btn.innerHTML = `
+          <span class="w-3 h-3 rounded-full" style="background: var(${level.colorVar}); opacity: ${active ? 1 : 0.45}"></span>
+          <span class="text-xs leading-tight text-[var(--foreground)]">${level.short}</span>
+          <span class="text-xs leading-tight truncate max-w-full">${level.label}</span>
+        `;
+        btn.onclick = () => {
+          selectedIntensity = level.value;
+          renderIntensitySelector();
+          renderBodyHotspots();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function setBodyView(view) {
+      bodyView = view;
+      document.getElementById('body-svg-front').classList.toggle('hidden', view !== 'front');
+      document.getElementById('body-svg-back').classList.toggle('hidden', view !== 'back');
+      const fBtn = document.getElementById('body-front-btn');
+      const bBtn = document.getElementById('body-back-btn');
+      fBtn.className = `px-2.5 py-1 rounded-md text-xs font-medium transition ${view === 'front' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+      bBtn.className = `px-2.5 py-1 rounded-md text-xs font-medium transition ${view === 'back' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+    }
+
+    function renderBodyHotspots() {
+      const frontG = document.getElementById('front-hotspots');
+      const backG = document.getElementById('back-hotspots');
+      frontG.innerHTML = '';
+      backG.innerHTML = '';
+      const colorVar = (INTENSITY_LEVELS.find(l => l.value === selectedIntensity) || INTENSITY_LEVELS[2]).colorVar;
+
+      BODY_SPOTS.forEach(spot => {
+        const g = spot.view === 'front' ? frontG : backG;
+        const isSelected = selectedSpots.has(spot.id);
+        const circles = [{ cx: spot.cx, cy: spot.cy, r: spot.r }];
+        if (spot.alt) circles.push(spot.alt);
+        circles.forEach(c => {
+          const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          el.setAttribute('cx', c.cx);
+          el.setAttribute('cy', c.cy);
+          el.setAttribute('r', c.r);
+          el.setAttribute('fill', isSelected ? `var(${colorVar})` : 'var(--muted-foreground)');
+          el.setAttribute('fill-opacity', isSelected ? '0.82' : '0.18');
+          el.setAttribute('stroke', isSelected ? 'var(--foreground)' : 'var(--border)');
+          el.setAttribute('stroke-width', isSelected ? '2.2' : '1');
+          el.classList.add('body-spot');
+          if (isSelected) el.classList.add('selected');
+          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+          title.textContent = spot.id;
+          el.appendChild(title);
+          el.addEventListener('click', () => toggleSpot(spot.id));
+          g.appendChild(el);
+        });
+      });
+    }
+
+    function toggleSpot(id) {
+      if (selectedSpots.has(id)) selectedSpots.delete(id);
+      else selectedSpots.add(id);
+      renderBodyHotspots();
+      renderFormChips();
+    }
+
+    function clearSpots() {
+      selectedSpots.clear();
+      renderBodyHotspots();
+      renderFormChips();
+    }
+
+    // ==================== CRUD ====================
+    function saveEntry() {
+      const dtVal = document.getElementById('entry-datetime').value;
+      const timestamp = dtVal ? new Date(dtVal).toISOString() : new Date().toISOString();
+      const nowIso = new Date().toISOString();
+      const id = editingId || `e_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      let entry = {
+        id,
+        timestamp,
+        type: entryType,
+        summary: '',
+        foods: '',
+        mealType: '',
+        allergens: [],
+        isNewFood: false,
+        isRestaurant: false,
+        spots: [],
+        intensity: 0,
+        itchScore: 0,
+        symptoms: [],
+        relief: [],
+        routine: [],
+        envTriggers: [],
+        sleep: '',
+        mood: '',
+        notes: '',
+        updatedAt: nowIso,
+        deleted: false,
+        syncStatus: 'pending'
+      };
+
+      if (entryType === 'food') {
+        const foods = document.getElementById('food-input').value.trim();
+        if (!foods && selectedAllergens.size === 0) {
+          showToast('Enter what they ate or tap a trigger tag');
+          return;
+        }
+        const autoDetected = detectAllergensFromText(foods);
+        const mergedAllergens = Array.from(new Set([...selectedAllergens, ...autoDetected]));
+        entry.foods = foods || mergedAllergens.join(', ');
+        entry.mealType = selectedMealType;
+        entry.allergens = mergedAllergens;
+        entry.isNewFood = document.getElementById('food-is-new').checked;
+        entry.isRestaurant = document.getElementById('food-restaurant').checked;
+        entry.notes = document.getElementById('food-portion').value.trim();
+        entry.summary = `${selectedMealType}: ${entry.foods}`;
+      } else if (entryType === 'flare') {
+        const spots = Array.from(selectedSpots);
+        const intensityObj = INTENSITY_LEVELS.find(l => l.value === selectedIntensity) || INTENSITY_LEVELS[0];
+        entry.spots = spots;
+        entry.intensity = selectedIntensity;
+        entry.itchScore = Number(document.getElementById('itch-slider').value);
+        entry.symptoms = Array.from(selectedSymptoms);
+        entry.relief = Array.from(selectedRelief);
+        entry.notes = document.getElementById('flare-notes').value.trim();
+        entry.summary = `${intensityObj.label} flare (${selectedIntensity}/4)${spots.length ? ' · ' + spots.join(', ') : ''}`;
+      } else {
+        entry.routine = Array.from(selectedRoutines);
+        entry.envTriggers = Array.from(selectedEnv);
+        entry.sleep = document.getElementById('sleep-select').value;
+        entry.mood = document.getElementById('mood-select').value;
+        entry.notes = document.getElementById('context-notes').value.trim();
+        const parts = [];
+        if (entry.sleep) parts.push(`Sleep: ${entry.sleep}`);
+        if (entry.envTriggers.length) parts.push(entry.envTriggers.join(', '));
+        if (entry.routine.length) parts.push(entry.routine.slice(0, 2).join(', '));
+        entry.summary = parts.join(' · ') || entry.notes || 'Daily check-in';
+      }
+
+      if (editingId) {
+        const idx = entries.findIndex(e => e.id === editingId);
+        if (idx >= 0) entries[idx] = entry;
+      } else {
+        entries.push(entry);
+      }
+
+      persistEntries();
+      const wasEdit = !!editingId;
+      resetForm();
+      renderTodaySummary();
+      showToast(wasEdit ? 'Entry updated locally' : 'Saved locally ✓');
+
+      if (settings.autoSync && settings.sheetsUrl) {
+        syncWithSheets(true);
+      }
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById('editing-banner').classList.add('hidden');
+      document.getElementById('save-btn-label').textContent = 'Save Entry Locally';
+      document.getElementById('food-input').value = '';
+      document.getElementById('food-portion').value = '';
+      document.getElementById('food-is-new').checked = false;
+      document.getElementById('food-restaurant').checked = false;
+      document.getElementById('detected-allergens-wrap').classList.add('hidden');
+      document.getElementById('flare-notes').value = '';
+      document.getElementById('itch-slider').value = 5;
+      document.getElementById('itch-readout').textContent = '5 / 10';
+      document.getElementById('sleep-select').value = '';
+      document.getElementById('mood-select').value = '';
+      document.getElementById('context-notes').value = '';
+      selectedAllergens.clear();
+      selectedSpots.clear();
+      selectedSymptoms.clear();
+      selectedRelief.clear();
+      selectedRoutines.clear();
+      selectedEnv.clear();
+      selectedIntensity = 2;
+      setNow();
+      renderFormChips();
+      renderIntensitySelector();
+      renderBodyHotspots();
+    }
+
+    function editEntry(id) {
+      const e = entries.find(x => x.id === id);
+      if (!e) return;
+      editingId = id;
+      setEntryType(e.type);
+      document.getElementById('entry-datetime').value = toLocalInputValue(new Date(e.timestamp));
+      document.getElementById('editing-banner').classList.remove('hidden');
+      document.getElementById('save-btn-label').textContent = 'Update Entry';
+
+      if (e.type === 'food') {
+        document.getElementById('food-input').value = e.foods || '';
+        selectedMealType = e.mealType || 'Snack';
+        selectedAllergens = new Set(e.allergens || []);
+        document.getElementById('food-is-new').checked = !!e.isNewFood;
+        document.getElementById('food-restaurant').checked = !!e.isRestaurant;
+        document.getElementById('food-portion').value = e.notes || '';
+        onFoodTextChange();
+      } else if (e.type === 'flare') {
+        selectedSpots = new Set(e.spots || []);
+        selectedIntensity = typeof e.intensity === 'number' ? e.intensity : 2;
+        document.getElementById('itch-slider').value = e.itchScore ?? 5;
+        document.getElementById('itch-readout').textContent = `${e.itchScore ?? 5} / 10`;
+        selectedSymptoms = new Set(e.symptoms || []);
+        selectedRelief = new Set(e.relief || []);
+        document.getElementById('flare-notes').value = e.notes || '';
+        renderIntensitySelector();
+        renderBodyHotspots();
+      } else {
+        selectedRoutines = new Set(e.routine || []);
+        selectedEnv = new Set(e.envTriggers || []);
+        document.getElementById('sleep-select').value = e.sleep || '';
+        document.getElementById('mood-select').value = e.mood || '';
+        document.getElementById('context-notes').value = e.notes || '';
+      }
+      renderFormChips();
+      switchTab('log');
+    }
+
+    function cancelEdit() {
+      resetForm();
+      showToast('Edit canceled');
+    }
+
+    function deleteEntry(id) {
+      const idx = entries.findIndex(e => e.id === id);
+      if (idx < 0) return;
+      if (settings.sheetsUrl) {
+        entries[idx].deleted = true;
+        entries[idx].updatedAt = new Date().toISOString();
+        entries[idx].syncStatus = 'pending';
+      } else {
+        entries.splice(idx, 1);
+      }
+      persistEntries();
+      renderTimeline();
+      renderTodaySummary();
+      showToast('Entry removed');
+    }
+
+    // ==================== TODAY SUMMARY ====================
+    function renderTodaySummary() {
+      const wrap = document.getElementById('today-summary');
+      const todayKey = dayKey(new Date().toISOString());
+      const todayItems = entries
+        .filter(e => !e.deleted && dayKey(e.timestamp) === todayKey)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      if (!todayItems.length) {
+        wrap.innerHTML = `<p>No entries logged today yet. Tap Food, Flare, or Routine above to start.</p>`;
+        return;
+      }
+
+      const foodCount = todayItems.filter(e => e.type === 'food').length;
+      const flares = todayItems.filter(e => e.type === 'flare');
+      const maxFlare = flares.length ? Math.max(...flares.map(f => f.intensity || 0)) : null;
+
+      wrap.innerHTML = `
+        <div class="flex flex-wrap gap-2 pb-2 border-b border-[var(--border)]">
+          <span class="px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium">${foodCount} meal${foodCount === 1 ? '' : 's'}</span>
+          <span class="px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium">${flares.length} flare log${flares.length === 1 ? '' : 's'}</span>
+          ${maxFlare !== null ? `<span class="px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium">Peak intensity: ${maxFlare}/4</span>` : ''}
+        </div>
+        ${todayItems.slice(0, 3).map(e => `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="truncate text-[var(--foreground)]">${escapeHtml(e.summary)}</span>
+            <span class="text-[var(--muted-foreground)] shrink-0 tabular-nums">${formatTime(e.timestamp)}</span>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    // ==================== TIMELINE ====================
+    function setTimelineFilter(f) {
+      timelineFilter = f;
+      renderTimeline();
+    }
+
+    function renderTimeline() {
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        const active = btn.dataset.filter === timelineFilter;
+        btn.className = `filter-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]'
+        }`;
+      });
+
+      const q = (document.getElementById('search-input').value || '').toLowerCase().trim();
+      const filtered = entries
+        .filter(e => !e.deleted)
+        .filter(e => {
+          if (timelineFilter === 'pending') return e.syncStatus !== 'synced';
+          if (timelineFilter !== 'all' && e.type !== timelineFilter) return false;
+          if (!q) return true;
+          const hay = [
+            e.summary, e.foods, e.mealType, (e.allergens || []).join(' '),
+            (e.spots || []).join(' '), (e.symptoms || []).join(' '),
+            (e.relief || []).join(' '), (e.envTriggers || []).join(' '),
+            (e.routine || []).join(' '), e.notes
+          ].join(' ').toLowerCase();
+          return hay.includes(q);
+        })
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      const wrap = document.getElementById('timeline-list');
+      if (!filtered.length) {
+        wrap.innerHTML = `<div class="text-center py-10 text-xs text-[var(--muted-foreground)] bg-[var(--card)] border border-[var(--border)] rounded-2xl">No matching entries found.</div>`;
+        return;
+      }
+
+      const groups = {};
+      filtered.forEach(e => {
+        const k = dayKey(e.timestamp);
+        if (!groups[k]) groups[k] = [];
+        groups[k].push(e);
+      });
+
+      wrap.innerHTML = Object.keys(groups).sort().reverse().map(k => {
+        const items = groups[k];
+        return `
+          <div class="space-y-2">
+            <h3 class="text-xs font-semibold text-[var(--muted-foreground)] px-1">${formatDayHeader(items[0].timestamp)}</h3>
+            ${items.map(renderTimelineCard).join('')}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTimelineCard(e) {
+      const typeLabel = e.type === 'food' ? 'Food' : e.type === 'flare' ? 'Flare' : 'Routine';
+      const intensityObj = INTENSITY_LEVELS.find(l => l.value === e.intensity) || INTENSITY_LEVELS[0];
+      const badgeColor = e.type === 'flare' ? `var(${intensityObj.colorVar})` : e.type === 'food' ? 'var(--chart-1)' : 'var(--chart-4)';
+
+      const tags = [];
+      if (e.type === 'food') {
+        if (e.isNewFood) tags.push('New food');
+        if (e.isRestaurant) tags.push('Outside');
+        (e.allergens || []).forEach(a => tags.push(a));
+      } else if (e.type === 'flare') {
+        (e.spots || []).forEach(s => tags.push(s));
+        if (e.itchScore !== undefined && e.itchScore !== '') tags.push(`Itch ${e.itchScore}/10`);
+        (e.symptoms || []).slice(0, 3).forEach(s => tags.push(s));
+      } else {
+        if (e.sleep) tags.push(`Sleep: ${e.sleep}`);
+        if (e.mood) tags.push(e.mood);
+        (e.envTriggers || []).forEach(t => tags.push(t));
+        (e.routine || []).slice(0, 2).forEach(r => tags.push(r));
+      }
+
+      const syncDotColor = e.syncStatus === 'synced' ? 'var(--success)' : 'var(--warning)';
+      const syncTitle = e.syncStatus === 'synced' ? 'Synced to Sheet' : 'Pending sync (local)';
+
+      return `
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="mt-0.5 w-2.5 h-2.5 rounded-full shrink-0" style="background:${badgeColor}"></span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-semibold text-[var(--foreground)]">${escapeHtml(typeLabel)}${e.type === 'flare' ? ` · ${e.intensity}/4 ${intensityObj.label}` : ''}</span>
+                  <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${formatTime(e.timestamp)}</span>
+                  <span class="w-1.5 h-1.5 rounded-full" style="background:${syncDotColor}" title="${syncTitle}"></span>
+                </div>
+                <p class="text-sm text-[var(--foreground)] leading-snug mt-0.5 break-words">${escapeHtml(e.type === 'food' ? `${e.mealType || 'Meal'}: ${e.foods}` : e.summary)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="editEntry('${e.id}')" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition" aria-label="Edit entry">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button type="button" onclick="deleteEntry('${e.id}')" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition" aria-label="Delete entry">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+          ${tags.length ? `<div class="flex flex-wrap gap-1 pl-5">${tags.map(t => `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+          ${e.notes ? `<p class="text-xs text-[var(--muted-foreground)] pl-5 italic">${escapeHtml(e.notes)}</p>` : ''}
+        </article>
+      `;
+    }
+
+    // ==================== TRENDS ====================
+    function setTrendRange(days) {
+      trendRange = days;
+      renderTrends();
+    }
+
+    function setLagWindow(hours) {
+      settings.lagWindow = hours;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      renderTrends();
+    }
+
+    function getActiveEntriesInRange() {
+      const live = entries.filter(e => !e.deleted);
+      if (trendRange === 0) return live;
+      const cutoff = Date.now() - trendRange * 86400000;
+      return live.filter(e => new Date(e.timestamp).getTime() >= cutoff);
+    }
+
+    function renderTrends() {
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        const active = Number(btn.dataset.range) === trendRange;
+        btn.className = `range-btn px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+          active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'
+        }`;
+      });
+      const lagHours = settings.lagWindow || 48;
+      document.getElementById('lag-badge').textContent = `within ${lagHours}h`;
+
+      const subset = getActiveEntriesInRange();
+      const foods = subset.filter(e => e.type === 'food');
+      const flares = subset.filter(e => e.type === 'flare');
+      const modFlares = flares.filter(f => (f.intensity || 0) >= 2);
+      const avgIntensity = flares.length
+        ? (flares.reduce((s, f) => s + (f.intensity || 0), 0) / flares.length).toFixed(1)
+        : '—';
+
+      const flareDays = new Set(modFlares.map(f => dayKey(f.timestamp)));
+      const totalDays = trendRange > 0 ? trendRange : Math.max(1, new Set(subset.map(e => dayKey(e.timestamp))).size);
+      const calmDays = Math.max(0, totalDays - flareDays.size);
+
+      // Top spot
+      const spotCounts = {};
+      flares.forEach(f => (f.spots || []).forEach(sp => {
+        if (!spotCounts[sp]) spotCounts[sp] = { count: 0, sum: 0 };
+        spotCounts[sp].count++;
+        spotCounts[sp].sum += (f.intensity || 0);
+      }));
+      const topSpotArr = Object.entries(spotCounts).sort((a, b) => b[1].count - a[1].count);
+
+      // KPIs
+      document.getElementById('trend-kpis').innerHTML = `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Avg flare level</div>
+          <div class="text-lg font-semibold tabular-nums mt-0.5">${avgIntensity}<span class="text-xs font-normal text-[var(--muted-foreground)]"> / 4</span></div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Calm days</div>
+          <div class="text-lg font-semibold tabular-nums mt-0.5">${calmDays}<span class="text-xs font-normal text-[var(--muted-foreground)]"> / ${totalDays}d</span></div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Foods logged</div>
+          <div class="text-lg font-semibold tabular-nums mt-0.5">${foods.length}</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Top spot</div>
+          <div class="text-sm font-semibold truncate mt-1">${topSpotArr[0] ? escapeHtml(topSpotArr[0][0]) : '—'}</div>
+        </div>
+      `;
+
+      renderFlareChart(subset);
+      renderFoodCorrelations(lagHours);
+      renderSpotBreakdown(topSpotArr);
+    }
+
+    function renderFlareChart(subset) {
+      const wrap = document.getElementById('flare-chart-wrap');
+      const days = [];
+      const count = trendRange > 0 ? trendRange : Math.min(30, Math.max(7, new Set(subset.map(e => dayKey(e.timestamp))).size || 7));
+      const now = new Date();
+      for (let i = count - 1; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const k = dayKey(d.toISOString());
+        const dayFlares = subset.filter(e => e.type === 'flare' && dayKey(e.timestamp) === k);
+        const dayFoods = subset.filter(e => e.type === 'food' && dayKey(e.timestamp) === k && (e.allergens || []).length > 0);
+        days.push({
+          key: k,
+          label: `${d.getMonth() + 1}/${d.getDate()}`,
+          max: dayFlares.length ? Math.max(...dayFlares.map(f => f.intensity || 0)) : null,
+          hasTriggerFood: dayFoods.length > 0
+        });
+      }
+
+      const w = 360;
+      const h = 155;
+      const padL = 24, padR = 12, padT = 16, padB = 26;
+      const innerW = w - padL - padR;
+      const innerH = h - padT - padB;
+      const xStep = days.length > 1 ? innerW / (days.length - 1) : innerW;
+      const yFor = v => padT + innerH - (v / 4) * innerH;
+
+      let grid = '';
+      for (let v = 0; v <= 4; v++) {
+        const y = yFor(v);
+        grid += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="${v === 0 ? '' : '3 3'}" />`;
+        grid += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">${v}</text>`;
+      }
+
+      const pts = days
+        .map((d, i) => d.max === null ? null : { x: padL + i * xStep, y: yFor(d.max), v: d.max })
+        .filter(Boolean);
+
+      const linePath = pts.length > 1 ? `M ${pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ')}` : '';
+      const areaPath = pts.length > 1 ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)},${yFor(0)} L ${pts[0].x.toFixed(1)},${yFor(0)} Z` : '';
+
+      const labelStep = Math.max(1, Math.ceil(days.length / 5));
+      const xLabels = days.map((d, i) => {
+        if (i % labelStep !== 0 && i !== days.length - 1) return '';
+        return `<text x="${padL + i * xStep}" y="${h - 6}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${d.label}</text>`;
+      }).join('');
+
+      const triggerDots = days.map((d, i) => d.hasTriggerFood
+        ? `<circle cx="${padL + i * xStep}" cy="${yFor(0)}" r="3" fill="var(--warning)" opacity="0.85"><title>${d.label}: trigger food logged</title></circle>`
+        : ''
+      ).join('');
+
+      const dataDots = pts.map(p => {
+        const col = p.v >= 3 ? 'var(--error)' : p.v >= 2 ? 'var(--warning)' : p.v === 1 ? 'var(--chart-2)' : 'var(--success)';
+        return `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="${col}" stroke="var(--card)" stroke-width="1.5" />`;
+      }).join('');
+
+      wrap.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto" role="img" aria-label="Daily maximum eczema flare intensity chart">
+          ${grid}
+          ${areaPath ? `<path d="${areaPath}" fill="var(--chart-1)" opacity="0.14" />` : ''}
+          ${linePath ? `<path d="${linePath}" fill="none" stroke="var(--chart-1)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+          ${triggerDots}
+          ${dataDots}
+          ${xLabels}
+        </svg>
+      `;
+    }
+
+    function renderFoodCorrelations(lagHours) {
+      const wrap = document.getElementById('food-correlations');
+      const live = entries.filter(e => !e.deleted);
+      const flares = live.filter(e => e.type === 'flare' && (e.intensity || 0) >= 2);
+      const foods = live.filter(e => e.type === 'food');
+
+      if (!flares.length || !foods.length) {
+        wrap.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">Log both foods and moderate/severe flares (level 2+) to see lag-window patterns.</p>`;
+        return;
+      }
+
+      const lagMs = lagHours * 3600000;
+      const stats = {};
+
+      foods.forEach(f => {
+        const tags = (f.allergens && f.allergens.length) ? f.allergens : detectAllergensFromText(f.foods);
+        const fTime = new Date(f.timestamp).getTime();
+        const followedByFlare = flares.some(fl => {
+          const dt = new Date(fl.timestamp).getTime() - fTime;
+          return dt >= 0 && dt <= lagMs;
+        });
+        tags.forEach(tag => {
+          if (!stats[tag]) stats[tag] = { total: 0, beforeFlare: 0 };
+          stats[tag].total++;
+          if (followedByFlare) stats[tag].beforeFlare++;
+        });
+      });
+
+      const ranked = Object.entries(stats)
+        .filter(([, s]) => s.beforeFlare > 0)
+        .map(([name, s]) => ({ name, ...s, pct: Math.round((s.beforeFlare / s.total) * 100) }))
+        .sort((a, b) => (b.pct - a.pct) || (b.beforeFlare - a.beforeFlare))
+        .slice(0, 6);
+
+      if (!ranked.length) {
+        wrap.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">No allergen tags appeared within ${lagHours}h before a level 2+ flare.</p>`;
+        return;
+      }
+
+      wrap.innerHTML = ranked.map(item => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-[var(--foreground)]">${escapeHtml(item.name)}</span>
+            <span class="text-[var(--muted-foreground)] tabular-nums">${item.beforeFlare}/${item.total} exposures → flare (${item.pct}%)</span>
+          </div>
+          <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden border border-[var(--border)]">
+            <div class="h-full rounded-full transition-all" style="width:${item.pct}%; background:${item.pct >= 60 ? 'var(--error)' : item.pct >= 35 ? 'var(--warning)' : 'var(--chart-1)'}"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSpotBreakdown(topSpotArr) {
+      const wrap = document.getElementById('spot-breakdown');
+      if (!topSpotArr.length) {
+        wrap.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">No flare body spots recorded in this date range.</p>`;
+        return;
+      }
+      const maxC = topSpotArr[0][1].count;
+      wrap.innerHTML = topSpotArr.slice(0, 6).map(([spot, info]) => {
+        const avg = (info.sum / info.count).toFixed(1);
+        const wPct = Math.round((info.count / maxC) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-[var(--foreground)]">${escapeHtml(spot)}</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">${info.count}× · avg ${avg}/4</span>
+            </div>
+            <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden border border-[var(--border)]">
+              <div class="h-full rounded-full" style="width:${wPct}%; background:var(--chart-2)"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyDoctorSummary() {
+      const subset = getActiveEntriesInRange();
+      const flares = subset.filter(e => e.type === 'flare');
+      const foods = subset.filter(e => e.type === 'food');
+      const spots = {};
+      flares.forEach(f => (f.spots || []).forEach(s => spots[s] = (spots[s] || 0) + 1));
+      const topSpots = Object.entries(spots).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v}x)`).join(', ') || 'None';
+
+      const avg = flares.length ? (flares.reduce((s, f) => s + (f.intensity || 0), 0) / flares.length).toFixed(1) : '0';
+      const text = [
+        `${settings.childName || 'Kiddo'} — Eczema & Food Log Summary (${trendRange > 0 ? 'Last ' + trendRange + ' days' : 'All time'})`,
+        `Meals logged: ${foods.length} | Flare logs: ${flares.length} | Avg intensity: ${avg}/4`,
+        `Top affected spots: ${topSpots}`,
+        `Recent flares:`,
+        ...flares.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 5).map(f =>
+          `- ${new Date(f.timestamp).toLocaleDateString()} ${formatTime(f.timestamp)}: ${f.intensity}/4 (${(f.spots || []).join(', ') || 'unspecified'})${f.notes ? ' — ' + f.notes : ''}`
+        )
+      ].join('\n');
+
+      navigator.clipboard?.writeText(text)
+        .then(() => showToast('Doctor summary copied ✓'))
+        .catch(() => showToast('Could not copy automatically'));
+    }
+
+    // ==================== GOOGLE SHEETS SYNC ====================
+    function updateHeaderAndSyncUI() {
+      document.getElementById('header-title').textContent = `${settings.childName || 'Kiddo'} Skin & Food`;
+      const pendingCount = entries.filter(e => e.syncStatus !== 'synced').length;
+      const connected = !!settings.sheetsUrl;
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-label');
+
+      if (!connected) {
+        dot.style.background = 'var(--muted-foreground)';
+        label.textContent = pendingCount ? `Local (${pendingCount})` : 'Local';
+      } else if (pendingCount > 0) {
+        dot.style.background = 'var(--warning)';
+        label.textContent = `Pending (${pendingCount})`;
+      } else {
+        dot.style.background = 'var(--success)';
+        label.textContent = 'Synced';
+      }
+
+      document.getElementById('sync-pending-badge').textContent = `${pendingCount} pending`;
+      document.getElementById('last-sync-text').textContent = settings.lastSynced
+        ? `Last synced: ${new Date(settings.lastSynced).toLocaleString()}`
+        : 'Last synced: Never';
+    }
+
+    async function syncWithSheets(silent = false) {
+      if (!settings.sheetsUrl) {
+        if (!silent) showToast('Paste your Google Apps Script URL first');
+        return;
+      }
+      const pending = entries.filter(e => e.syncStatus !== 'synced');
+      try {
+        if (!silent) showToast('Syncing with Google Sheet...');
+        const res = await fetch(settings.sheetsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ entries: pending })
+        });
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.entries)) {
+          mergeRemoteEntries(data.entries);
+          settings.lastSynced = new Date().toISOString();
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+          persistEntries();
+          renderTodaySummary();
+          if (activeTab === 'timeline') renderTimeline();
+          if (activeTab === 'trends') renderTrends();
+          showToast('Synced with Google Sheet ✓');
+        } else {
+          throw new Error('Unexpected response');
+        }
+      } catch (err) {
+        if (!silent) showToast('Sync failed — saved safely locally');
+      }
+    }
+
+    async function pullFromSheets(replaceLocal = false) {
+      if (!settings.sheetsUrl) {
+        showToast('Paste your Google Apps Script URL first');
+        return;
+      }
+      try {
+        showToast('Pulling from Google Sheet...');
+        const res = await fetch(settings.sheetsUrl);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.entries)) {
+          const parsed = data.entries.map(normalizeRemoteRow);
+          if (replaceLocal) {
+            entries = parsed;
+          } else {
+            mergeRemoteEntries(data.entries);
+          }
+          settings.lastSynced = new Date().toISOString();
+          settings.isDemo = false;
+          document.getElementById('demo-banner').classList.add('hidden');
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+          persistEntries();
+          renderTodaySummary();
+          if (activeTab === 'timeline') renderTimeline();
+          if (activeTab === 'trends') renderTrends();
+          showToast(`Pulled ${parsed.length} rows from Sheet ✓`);
+        }
+      } catch {
+        showToast('Could not reach Sheet URL');
+      }
+    }
+
+    function normalizeRemoteRow(row) {
+      const splitArr = v => Array.isArray(v) ? v : (String(v || '').split(',').map(s => s.trim()).filter(Boolean));
+      const toBool = v => v === true || String(v).toUpperCase() === 'TRUE';
+      return {
+        id: String(row.id),
+        timestamp: row.timestamp || new Date().toISOString(),
+        type: row.type || 'food',
+        summary: row.summary || '',
+        foods: row.foods || '',
+        mealType: row.mealType || '',
+        allergens: splitArr(row.allergens),
+        isNewFood: toBool(row.isNewFood),
+        isRestaurant: toBool(row.isRestaurant),
+        spots: splitArr(row.spots),
+        intensity: Number(row.intensity || 0),
+        itchScore: row.itchScore === '' ? '' : Number(row.itchScore),
+        symptoms: splitArr(row.symptoms),
+        relief: splitArr(row.relief),
+        routine: splitArr(row.routine),
+        envTriggers: splitArr(row.envTriggers),
+        sleep: row.sleep || '',
+        mood: row.mood || '',
+        notes: row.notes || '',
+        updatedAt: row.updatedAt || row.timestamp || new Date().toISOString(),
+        deleted: toBool(row.deleted),
+        syncStatus: 'synced'
+      };
+    }
+
+    function mergeRemoteEntries(remoteRows) {
+      const map = new Map(entries.map(e => [e.id, e]));
+      remoteRows.forEach(row => {
+        const norm = normalizeRemoteRow(row);
+        const existing = map.get(norm.id);
+        if (!existing || String(norm.updatedAt) >= String(existing.updatedAt || '')) {
+          map.set(norm.id, norm);
+        } else {
+          existing.syncStatus = 'synced';
+        }
+      });
+      entries = Array.from(map.values()).filter(e => !e.deleted);
+    }
+
+    function copyAppsScript() {
+      navigator.clipboard?.writeText(APPS_SCRIPT_CODE)
+        .then(() => showToast('Code.gs copied to clipboard ✓'))
+        .catch(() => showToast('Copy failed — select code manually'));
+    }
+
+    // ==================== CSV EXPORT / IMPORT ====================
+    const CSV_COLS = ['id','timestamp','type','summary','foods','mealType','allergens','isNewFood','isRestaurant','spots','intensity','itchScore','symptoms','relief','routine','envTriggers','sleep','mood','notes','updatedAt','deleted'];
+
+    function csvEscape(v) {
+      const s = Array.isArray(v) ? v.join('; ') : String(v ?? '');
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function exportCSV() {
+      const lines = [CSV_COLS.join(',')];
+      entries.filter(e => !e.deleted).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)).forEach(e => {
+        lines.push(CSV_COLS.map(c => csvEscape(e[c])).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(settings.childName || 'kiddo').toLowerCase().replace(/\s+/g, '-')}-eczema-log.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported ✓');
+    }
+
+    function importCSV(evt) {
+      const file = evt.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const text = String(reader.result || '').trim();
+          const lines = text.split(/\r?\n/);
+          if (lines.length < 2) return;
+          const headers = parseCsvLine(lines[0]);
+          const imported = lines.slice(1).map(line => {
+            const vals = parseCsvLine(line);
+            const obj = {};
+            headers.forEach((h, i) => { obj[h] = vals[i] ?? ''; });
+            ['allergens','spots','symptoms','relief','routine','envTriggers'].forEach(k => {
+              obj[k] = obj[k] ? obj[k].split(/;\s*/).filter(Boolean) : [];
+            });
+            obj.isNewFood = obj.isNewFood === 'true' || obj.isNewFood === 'TRUE';
+            obj.isRestaurant = obj.isRestaurant === 'true' || obj.isRestaurant === 'TRUE';
+            obj.deleted = false;
+            obj.intensity = Number(obj.intensity || 0);
+            obj.syncStatus = 'pending';
+            return obj;
+          });
+          const byId = new Map(entries.map(e => [e.id, e]));
+          imported.forEach(item => { if (item.id) byId.set(item.id, item); });
+          entries = Array.from(byId.values());
+          settings.isDemo = false;
+          document.getElementById('demo-banner').classList.add('hidden');
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+          persistEntries();
+          renderTodaySummary();
+          showToast(`Imported ${imported.length} entries ✓`);
+        } catch {
+          showToast('Invalid CSV format');
+        }
+      };
+      reader.readAsText(file);
+      evt.target.value = '';
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQ) {
+          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { result.push(cur); cur = ''; }
+          else cur += ch;
+        }
+      }
+      result.push(cur);
+      return result;
+    }
+
+    // ==================== DEMO DATA ====================
+    function loadDemoData(showNotification = true) {
+      const now = new Date();
+      const mkTime = (daysAgo, hour, min = 0) => {
+        const d = new Date(now);
+        d.setDate(now.getDate() - daysAgo);
+        d.setHours(hour, min, 0, 0);
+        return d.toISOString();
+      };
+      const mkFood = (id, d, h, m, mealType, foods, allergens, isNew = false, notes = '') => ({
+        id, timestamp: mkTime(d, h, m), type: 'food', summary: `${mealType}: ${foods}`,
+        foods, mealType, allergens, isNewFood: isNew, isRestaurant: false,
+        spots: [], intensity: 0, itchScore: 0, symptoms: [], relief: [], routine: [], envTriggers: [],
+        sleep: '', mood: '', notes, updatedAt: mkTime(d, h, m), deleted: false, syncStatus: 'pending'
+      });
+      const mkFlare = (id, d, h, m, intensity, spots, itch, symptoms, relief, notes = '') => ({
+        id, timestamp: mkTime(d, h, m), type: 'flare',
+        summary: `${INTENSITY_LEVELS[intensity].label} flare (${intensity}/4) · ${spots.join(', ')}`,
+        foods: '', mealType: '', allergens: [], isNewFood: false, isRestaurant: false,
+        spots, intensity, itchScore: itch, symptoms, relief, routine: [], envTriggers: [],
+        sleep: '', mood: '', notes, updatedAt: mkTime(d, h, m), deleted: false, syncStatus: 'pending'
+      });
+
+      entries = [
+        mkFood('demo_1', 9, 8, 15, 'Breakfast', 'oatmeal, banana', ['Oats']),
+        mkFlare('demo_2', 9, 18, 0, 1, ['Face/Cheeks'], 2, ['Dry / Flaky'], ['Moisturizer'], 'Calm skin day'),
+        mkFood('demo_3', 8, 12, 30, 'Lunch', 'scrambled eggs, toast, strawberries', ['Egg', 'Wheat/Gluten', 'Berry']),
+        mkFlare('demo_4', 7, 19, 30, 3, ['L Inner Elbow', 'R Inner Elbow', 'Face/Cheeks'], 7, ['Itchy', 'Red', 'Dry / Flaky'], ['Hydrocortisone', 'Ointment / Balm'], 'Very itchy before bedtime'),
+        mkFood('demo_5', 6, 9, 0, 'Breakfast', 'whole milk yogurt, blueberries', ['Dairy', 'Berry']),
+        mkFlare('demo_6', 6, 17, 15, 2, ['R Behind Knee', 'L Behind Knee'], 5, ['Itchy', 'Red'], ['Moisturizer', 'Cool compress']),
+        mkFood('demo_7', 5, 13, 0, 'Lunch', 'rice, chicken, steamed broccoli', []),
+        mkFlare('demo_8', 4, 20, 0, 0, ['Face/Cheeks'], 0, [], ['Moisturizer'], 'Clear after bath routine'),
+        mkFood('demo_9', 3, 18, 0, 'Dinner', 'pasta, tomato marinara, parmesan cheese', ['Wheat/Gluten', 'Tomato', 'Dairy']),
+        mkFlare('demo_10', 2, 16, 45, 3, ['L Inner Elbow', 'Face/Cheeks', 'Neck'], 8, ['Itchy', 'Red', 'Bumpy / Hives'], ['Oatmeal bath', 'Hydrocortisone'], 'Flared after dinner & dry heater air'),
+        mkFood('demo_11', 1, 8, 30, 'Breakfast', 'scrambled eggs, avocado toast', ['Egg', 'Wheat/Gluten']),
+        mkFood('demo_12', 1, 15, 10, 'Snack', 'apple slices, sunflower butter', []),
+        mkFlare('demo_13', 0, 7, 45, 2, ['L Inner Elbow', 'L Wrist'], 5, ['Itchy', 'Dry / Flaky'], ['Ointment / Balm'], 'Woke up scratching slightly'),
+        {
+          id: 'demo_14', timestamp: mkTime(0, 8, 0), type: 'context',
+          summary: 'Sleep: Restless · Dry air / heater · Morning cream',
+          foods: '', mealType: '', allergens: [], isNewFood: false, isRestaurant: false,
+          spots: [], intensity: 0, itchScore: 0, symptoms: [], relief: [],
+          routine: ['Morning cream', 'Humidifier on'], envTriggers: ['Dry air / heater'],
+          sleep: 'Restless', mood: 'Happy', notes: 'Turned humidifier back up last night.',
+          updatedAt: mkTime(0, 8, 0), deleted: false, syncStatus: 'pending'
+        }
+      ];
+
+      settings.isDemo = true;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      persistEntries();
+      document.getElementById('demo-banner').classList.remove('hidden');
+      renderTodaySummary();
+      if (activeTab === 'timeline') renderTimeline();
+      if (activeTab === 'trends') renderTrends();
+      if (showNotification) showToast('Sample data loaded');
+    }
+
+    function clearDemoData() {
+      entries = entries.filter(e => !String(e.id).startsWith('demo_'));
+      settings.isDemo = false;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      persistEntries();
+      document.getElementById('demo-banner').classList.add('hidden');
+      renderTodaySummary();
+      if (activeTab === 'timeline') renderTimeline();
+      if (activeTab === 'trends') renderTrends();
+      showToast('Sample data cleared');
+    }
+
+    function clearAllData() {
+      entries = [];
+      settings.isDemo = false;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      persistEntries();
+      document.getElementById('demo-banner').classList.add('hidden');
+      renderTodaySummary();
+      if (activeTab === 'timeline') renderTimeline();
+      if (activeTab === 'trends') renderTrends();
+      showToast('All local entries cleared');
+    }
+
+    // ==================== UTILITIES ====================
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+    }
+
+    init();
+  </script>
+</body>
+</html>

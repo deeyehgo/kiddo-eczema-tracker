@@ -1,0 +1,9 @@
+{
+  "name": "Kiddo Skin & Food Tracker",
+  "short_name": "Skin & Food",
+  "description": "Track foods, daily routines, and eczema flares with local-first storage and Google Sheets sync.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb"
+}
